@@ -1328,6 +1328,25 @@
           animation: none;
         }
       }
+      /* tombol Add pada kartu menu */
+      .add.at {
+        width: auto;
+        min-width: 58px;
+        padding: 0 16px;
+        background: var(--pr);
+        border-color: var(--pr);
+        color: var(--pt);
+        font-size: 14px;
+        font-weight: 700;
+      }
+      .add.at:disabled {
+        background: var(--soft);
+        border-color: var(--ln);
+        color: var(--mu);
+      }
+      #stg:not(:empty) {
+        margin-bottom: 12px;
+      }
       /* pop up pilihan menu (customer) + form pilihan (admin) */
       .ocnt {
         position: absolute;
@@ -1690,6 +1709,7 @@
         CAT = "Semua",
         Q = "",
         CART = {},
+        STAGE = {},
         OPEN = false,
         F = Object.assign(
           { meja: "", nama: "", telp: "", note: "", tipe: "Dine in" },
@@ -1719,8 +1739,9 @@
             return O ? { g: G.n, n: O.n, h: +O.h || 0 } : null;
           })
           .filter(Boolean);
-      const items = () =>
-        Object.entries(CART)
+      /* STAGE = "Menu Dipilih" (setelah OK di pop up), CART = Detail Pesanan (setelah OK di Menu Dipilih) */
+      const linesOf = (M) =>
+        Object.entries(M)
           .map(([k, l]) => {
             const p = MENU.find((x) => x.id == l.id);
             if (!p) return null;
@@ -1738,12 +1759,18 @@
             };
           })
           .filter(Boolean);
+      const items = () => linesOf(CART);
       const tot = () => items().reduce((s, i) => s + i.qty * i.price, 0);
       const cnt = () => Object.values(CART).reduce((s, l) => s + l.qty, 0);
       const menuQty = (id) =>
-        Object.values(CART)
-          .filter((l) => l.id == id)
-          .reduce((s, l) => s + l.qty, 0);
+        [CART, STAGE].reduce(
+          (s, M) =>
+            s +
+            Object.values(M)
+              .filter((l) => l.id == id)
+              .reduce((a, l) => a + l.qty, 0),
+          0
+        );
       const pic = (p) =>
         p.photo
           ? `<img src="${esc(p.photo)}" alt="" loading="lazy">`
@@ -1777,19 +1804,21 @@
       }
       function fixCart() {
         const used = {};
-        Object.keys(CART).forEach((k) => {
-          const l = CART[k],
-            p = MENU.find((x) => x.id == l.id);
-          if (!p || p.stock < 1) return delete CART[k];
-          l.sel = l.sel.filter((x) => {
-            const [g, o] = x.split(".").map(Number);
-            return opsOf(p)[g] && opsOf(p)[g].o[o];
-          });
-          const room = p.stock - (used[l.id] || 0);
-          if (room < 1) return delete CART[k];
-          if (l.qty > room) l.qty = room;
-          used[l.id] = (used[l.id] || 0) + l.qty;
-        });
+        [CART, STAGE].forEach((M) =>
+          Object.keys(M).forEach((k) => {
+            const l = M[k],
+              p = MENU.find((x) => x.id == l.id);
+            if (!p || p.stock < 1) return delete M[k];
+            l.sel = l.sel.filter((x) => {
+              const [g, o] = x.split(".").map(Number);
+              return opsOf(p)[g] && opsOf(p)[g].o[o];
+            });
+            const room = p.stock - (used[l.id] || 0);
+            if (room < 1) return delete M[k];
+            if (l.qty > room) l.qty = room;
+            used[l.id] = (used[l.id] || 0) + l.qty;
+          })
+        );
       }
       function showMenu() {
         if (VIEW != "menu") return;
@@ -1798,11 +1827,12 @@
         if (!$("#gr")) {
           $("#app").innerHTML =
             custHead() +
-            `<div class="lay"><section><div class="top"><h2>Menu</h2><div class="sr"><input class="se" type="search" placeholder="Cari menu" aria-label="Cari menu" oninput="Q=this.value;drawGrid()"><button class="fb" id="fb" onclick="openFilter()" aria-label="Filter kategori" aria-haspopup="dialog"><i class="fa-solid fa-sliders" aria-hidden="true"></i></button><button class="stb" id="stb" onclick="openStatus()" aria-label="Status pemesanan"></button></div></div><div id="fa"></div><div class="chips" id="ch"></div><div class="grid" id="gr"></div></section><aside id="pn"></aside></div><div id="bar"></div>`;
+            `<div class="lay"><section><div class="top"><h2>Menu</h2><div class="sr"><input class="se" type="search" placeholder="Cari menu" aria-label="Cari menu" oninput="Q=this.value;drawGrid()"><button class="fb" id="fb" onclick="openFilter()" aria-label="Filter kategori" aria-haspopup="dialog"><i class="fa-solid fa-sliders" aria-hidden="true"></i></button><button class="stb" id="stb" onclick="openStatus()" aria-label="Status pemesanan"></button></div></div><div id="fa"></div><div class="chips" id="ch"></div><div id="stg"></div><div class="grid" id="gr"></div></section><aside id="pn"></aside></div><div id="bar"></div>`;
         }
         stBadge();
         drawChips();
         drawGrid();
+        drawStage();
         drawPanel();
       }
       async function loadPhotos() {
@@ -1941,9 +1971,9 @@
               )}</b><div class="ft"><div><small>${
                 p.disc ? "<s>" + rp(p.orig) + "</s> -" + p.disc + "%" : "Harga"
               }</small><b>${rp(p.price)}</b></div>${
-                `<button class="add" aria-label="Tambah ke pesanan" ${
+                `<button class="add at" aria-label="Add ke menu dipilih" ${
                       out ? "disabled" : ""
-                    } onclick="event.stopPropagation();openOpt('${p.id}')"><i class="fa-solid fa-bag-shopping" aria-hidden="true"></i></button>`
+                    } onclick="event.stopPropagation();openOpt('${p.id}')">Add</button>`
               }</div></div>`;
             })
             .join("") ||
@@ -2022,7 +2052,65 @@
       }
       function afterChg() {
         drawGrid();
+        drawStage();
         drawPanel();
+      }
+      /* ===== MENU DIPILIH (daftar sementara; OK -> masuk Detail Pesanan) ===== */
+      function drawStage() {
+        const el = $("#stg");
+        if (!el) return;
+        const L = linesOf(STAGE);
+        if (!L.length) {
+          el.innerHTML = "";
+          return;
+        }
+        el.innerHTML = `<div class="box" id="stgb" style="margin-top:0"><h3>Menu Dipilih (${L.reduce(
+          (s, i) => s + i.qty,
+          0
+        )})</h3>${L.map(
+          (i) =>
+            `<div class="it"><div class="th">${
+              i.photo ? `<img src="${esc(i.photo)}" alt="">` : emo(i.cat)
+            }</div><div class="sp"><b>${esc(i.name)}</b>${
+              i.optTxt
+                ? `<br><small style="color:var(--mu)">${esc(i.optTxt)}</small>`
+                : ""
+            }<div class="qt" style="margin:6px 0 0"><button class="m" aria-label="Kurangi" onclick="chgS('${esc(
+              i.k
+            )}',-1)">−</button><span>${
+              i.qty
+            }</span><button aria-label="Tambah" onclick="chgS('${esc(
+              i.k
+            )}',1)">+</button></div></div><div style="text-align:right"><small style="color:var(--mu);font-size:11px">Total</small><br><b>${rp(
+              i.qty * i.price
+            )}</b></div></div>`
+        ).join("")}<div class="r2"><button class="bt2" style="margin:12px 0 0" onclick="stgCancel()">Cancel</button><button class="bt" style="margin:12px 0 0" onclick="stgOk()">OK</button></div></div>`;
+      }
+      function chgS(k, d) {
+        const l = STAGE[k];
+        if (!l) return;
+        const p = MENU.find((x) => x.id == l.id);
+        if (d > 0 && menuQty(l.id) + d > p.stock)
+          return toast("Stok tinggal " + p.stock);
+        if (l.qty + d < 1) delete STAGE[k];
+        else l.qty += d;
+        afterChg();
+      }
+      function stgCancel() {
+        STAGE = {};
+        afterChg();
+      }
+      function stgOk() {
+        Object.entries(STAGE).forEach(([k, l]) => {
+          CART[k] = {
+            id: l.id,
+            sel: l.sel,
+            qty: ((CART[k] && CART[k].qty) || 0) + l.qty,
+          };
+        });
+        STAGE = {};
+        afterChg();
+        toast("Masuk ke Detail Pesanan");
       }
       function chgL(k, d) {
         const l = CART[k];
@@ -2115,11 +2203,12 @@
         .join("")}</div>`
   ).join("")}
   ${POE ? `<div class="err">${esc(POE)}</div>` : ""}
-  <div class="pop-ft"><div class="qt"><button class="m" aria-label="Kurangi" onclick="poQty(-1)">−</button><span>${
+  <div class="pop-ft" style="justify-content:space-between"><div class="qt"><button class="m" aria-label="Kurangi" onclick="poQty(-1)">−</button><span>${
     PO.qty
-  }</span><button aria-label="Tambah" onclick="poQty(1)">+</button></div><button class="bt" style="margin:0;flex:1" onclick="poOk()">OK · ${rp(
+  }</span><button aria-label="Tambah" onclick="poQty(1)">+</button></div><b style="font-size:18px">${rp(
           (p.price + poExtra(p)) * PO.qty
-        )}</button></div></div></div>`;
+        )}</b></div>
+  <div class="r2"><button class="bt2" style="margin:12px 0 0" onclick="closeOpt()">Cancel</button><button class="bt" style="margin:12px 0 0" onclick="poOk()">OK</button></div></div></div>`;
         const ns = el.querySelector(".sheet");
         if (ns) ns.scrollTop = st;
       }
@@ -2152,10 +2241,19 @@
         const sel = [];
         G.forEach((g, gi) => PO.sel[gi].forEach((oi) => sel.push(gi + "." + oi)));
         const k = lineKey(p.id, sel);
-        CART[k] = { id: p.id, sel, qty: ((CART[k] && CART[k].qty) || 0) + PO.qty };
+        STAGE[k] = {
+          id: p.id,
+          sel,
+          qty: ((STAGE[k] && STAGE[k].qty) || 0) + PO.qty,
+        };
         PO = null;
         drawOpt();
         afterChg();
+        toast("Masuk ke Menu Dipilih. Tekan OK untuk ke Detail Pesanan");
+        setTimeout(() => {
+          const b = $("#stgb");
+          if (b) b.scrollIntoView({ behavior: "smooth", block: "center" });
+        }, 60);
       }
       function fin(k, v) {
         F[k] = v;
@@ -2166,6 +2264,13 @@
         drawPanel();
       };
       function askSend() {
+        if (Object.keys(STAGE).length) {
+          dc();
+          toast("Tekan OK di Menu Dipilih dulu agar masuk ke pesanan");
+          const b = $("#stgb");
+          if (b) b.scrollIntoView({ behavior: "smooth", block: "center" });
+          return;
+        }
         if (
           (F.tipe == "Dine in" && !F.meja.trim()) ||
           !F.nama.trim() ||
