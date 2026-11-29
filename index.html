@@ -596,6 +596,10 @@
         background: #dcfce7;
         color: #15803d;
       }
+      .Dibayar {
+        background: #dbeafe;
+        color: #1d4ed8;
+      }
       #prt {
         display: none;
       }
@@ -1324,6 +1328,98 @@
           animation: none;
         }
       }
+      /* lonceng notifikasi order + dropdown */
+      .bell {
+        position: relative;
+        width: 44px;
+        padding: 0;
+        display: grid;
+        place-items: center;
+        font-size: 17px;
+      }
+      .bell .nb {
+        position: absolute;
+        top: -6px;
+        right: -6px;
+        margin: 0;
+      }
+      .nfp {
+        position: fixed;
+        z-index: 45;
+        width: min(380px, calc(100vw - 16px));
+        max-height: min(70vh, 520px);
+        overflow: auto;
+        background: var(--cd);
+        border: 1px solid var(--ln);
+        border-radius: 16px;
+        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18);
+        padding: 6px;
+      }
+      .nfh {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 10px;
+      }
+      .nfh a {
+        font-size: 13px;
+        text-decoration: underline;
+        cursor: pointer;
+        color: var(--pr);
+      }
+      .nfi {
+        display: flex;
+        gap: 10px;
+        align-items: flex-start;
+        width: 100%;
+        text-align: left;
+        padding: 10px;
+        border: 0;
+        border-radius: 12px;
+        background: transparent;
+        color: inherit;
+        font: inherit;
+        cursor: pointer;
+      }
+      .nfi:hover,
+      .nfi:focus-visible {
+        background: var(--soft);
+      }
+      .nfi small {
+        color: var(--mu);
+      }
+      .nfi .nft {
+        flex: none;
+        white-space: nowrap;
+      }
+      .nfdot {
+        flex: none;
+        width: 9px;
+        height: 9px;
+        border-radius: 50%;
+        margin-top: 6px;
+        background: transparent;
+      }
+      .nfi.un .nfdot {
+        background: var(--bad);
+      }
+      .nfi.un b {
+        font-weight: 800;
+      }
+      .card.nfhl {
+        outline: 3px solid var(--pr);
+        outline-offset: 2px;
+      }
+      .payn {
+        background: #ffedd5;
+        color: #9a3412;
+        border-radius: 12px;
+        padding: 10px 12px;
+        margin: 12px 0 0;
+        font-size: 14px;
+        text-align: left;
+      }
       /* desktop: customer maks 4 kolom, admin-menu maks 5 kolom (kartu menyesuaikan lebar kolom) */
       @media (min-width: 1000px) {
         .grid:not(.k):not(.gm) {
@@ -1387,6 +1483,7 @@
   <body>
     <div id="app"></div>
     <div id="ban"></div>
+    <div id="nfx"></div>
     <div id="dlg"></div>
     <div id="sdl"></div>
     <div id="rdl"></div>
@@ -1915,7 +2012,7 @@
         TERR = "",
         CODEERR = "",
         LAST = 0;
-      const isFinal = (s) => s == "Lunas" || s == "Batal";
+      const isFinal = (s) => s == "Selesai" || s == "Batal";
       const merged = (h) => ({ ...h, ...(TR[h.id] || {}) });
       const lok = (o) =>
         o.tipe == "Take Away"
@@ -1938,7 +2035,8 @@
           hour: "2-digit",
           minute: "2-digit",
         });
-      const sLabel = (s) => (s == "Baru" ? "Dipesan" : s);
+      const sLabel = (s) =>
+        s == "Baru" ? "Dipesan" : s == "Lunas" ? "Dibayar" : s;
 
       async function refreshTr(force) {
         if (MODE != "customer" || !STO || (document.hidden && !force)) return;
@@ -1965,7 +2063,7 @@
               } else if (o.status == "Diproses")
                 toast("Pesanan " + h.id + " sedang diproses");
               else if (o.status == "Lunas")
-                toast("Pembayaran " + h.id + " diterima. Terima kasih!");
+                toast("Pembayaran " + h.id + " diterima. Pesanan segera diproses");
               else if (o.status == "Batal")
                 toast("Pesanan " + h.id + " dibatalkan");
             }
@@ -1978,12 +2076,15 @@
         if (STO) drawStatusList();
       }
 
+      /* urutan: Dipesan (Baru) → Dibayar (Lunas) → Diproses → Selesai */
       function stepper(st) {
-        const done = st == "Lunas" ? 3 : st == "Selesai" ? 2 : 0,
-          cur = st == "Diproses" ? 0 : st == "Selesai" ? 2 : -1;
+        const idx =
+            st == "Lunas" ? 1 : st == "Diproses" ? 2 : st == "Selesai" ? 3 : 0,
+          done = idx + 1,
+          cur = st == "Selesai" ? -1 : idx + 1;
         return `<div class="stp" role="img" aria-label="Tahap: ${sLabel(
           st
-        )}">${["Diproses", "Selesai", "Bayar"]
+        )}">${["Dipesan", "Dibayar", "Diproses", "Selesai"]
           .map(
             (n, i) =>
               `<div class="${i < done ? "d" : ""} ${i == cur ? "c" : ""}"><i>${
@@ -1995,7 +2096,7 @@
       function payLine(o) {
         const st = o.status;
         if (st == "Batal") return "";
-        if (st == "Lunas")
+        if (st == "Lunas" || st == "Diproses" || st == "Selesai")
           return `<span class="tag Lunas">Lunas${
             o.metode ? " · " + esc(o.metode) : ""
           }</span>`;
@@ -2003,13 +2104,13 @@
       }
       function hint(st) {
         return st == "Baru"
-          ? "Pesanan sudah diterima kasir dan menunggu diproses."
+          ? "Pesanan sudah diterima. Silakan bayar di kasir terlebih dahulu agar pesanan bisa diproses."
+          : st == "Lunas"
+          ? "Pembayaran sudah diterima. Pesanan segera diproses."
           : st == "Diproses"
           ? "Pesanan sedang disiapkan."
           : st == "Selesai"
-          ? "Pesanan sudah selesai. Silakan lakukan pembayaran ke kasir."
-          : st == "Lunas"
-          ? "Pembayaran sudah diterima. Terima kasih!"
+          ? "Pesanan sudah selesai. Terima kasih!"
           : "Pesanan dibatalkan.";
       }
       function itemsTxt(o) {
@@ -2026,7 +2127,7 @@
           o.id
         )}</b><br><small>${fdt2(o.ts)} · ${esc(lok(o))} · ${esc(
           o.nama
-        )}</small></div><span class="tag ${st}">${sLabel(st)}</span></div>
+        )}</small></div><span class="tag ${st == "Lunas" ? "Dibayar" : st}">${sLabel(st)}</span></div>
   ${st == "Batal" ? "" : stepper(st)}
   <p style="margin:6px 0;font-size:14px">${hint(st)}</p>
   ${
@@ -2179,7 +2280,7 @@
           "BELUM DIBAYAR"
         )}${
           o.note ? `<div>Catatan: ${esc(o.note)}</div>` : ""
-        }${hr}<div style="text-align:center">Simpan kode order untuk cek status.<br>Pembayaran dilakukan di kasir.<br>Terima kasih</div>`;
+        }${hr}<div style="text-align:center">Bayar di kasir terlebih dahulu agar pesanan diproses.<br>Simpan kode order untuk cek status.<br>Terima kasih</div>`;
       }
       function showReceipt(o) {
         RCP = o;
@@ -2189,6 +2290,7 @@
   <div style="text-align:center"><div style="font-size:40px">✅</div><h2>Pesanan terkirim</h2><p style="color:var(--mu);margin:6px 0 0">Kode order kamu — simpan untuk cek status di tombol 📋 Status</p><div class="kode">${esc(
     o.id
   )}</div><button class="ib" onclick="copyKode()">Salin kode</button></div>
+  <div class="payn"><b>Langkah berikutnya: bayar di kasir</b><br>Tunjukkan kode order ke kasir. Pesananmu baru diproses setelah pembayaran diterima.</div>
   <div class="rcpbox">${custStruk(o)}</div>
   <div class="r2"><button class="bt2" style="margin:0" onclick="closeRcp()">Tutup</button><button class="bt" style="margin:0" onclick="savePdf()">Simpan PDF</button></div>
 </div></div>`;
@@ -2225,7 +2327,7 @@
         SEEN = null,
         FIL = "Aktif",
         AC = null,
-        MUTE = false,
+        MUTE = localStorage.getItem("pos_mute") == "1",
         TT = null,
         POLL = null;
       function login(err) {
@@ -2288,6 +2390,21 @@
           o.stop(AC.currentTime + t + 0.26);
         });
       }
+      function setSound(on) {
+        MUTE = !on;
+        try {
+          localStorage.setItem("pos_mute", MUTE ? "1" : "0");
+        } catch (e) {}
+        if (on) testSound();
+      }
+      function testSound() {
+        AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+        AC.resume();
+        const m = MUTE;
+        MUTE = false;
+        beep();
+        MUTE = m;
+      }
       function alarm(f) {
         const o = f[0],
           msg =
@@ -2330,10 +2447,13 @@
         });
       async function setSt(id, s) {
         try {
+          const o0 = ORD.find((o) => o.id == id),
+            pi = o0 && s != "Batal" && isPaid(o0) ? payInfo(o0) : null;
           await api("status", {
             key: MODE == "admin" ? AK : KEY,
             id,
             status: s,
+            ...(pi ? { metode: pi.m, bayar: pi.b, kembali: pi.k } : {}),
           });
           ORD.find((o) => o.id == id).status = s;
           REDRAW();
@@ -2360,29 +2480,152 @@
           : ["LUNAS"];
       };
       const isPaid = (o) =>
-        o.status == "Lunas" || PAID.has(o.id) || !!PAYD[o.id];
-      const stx = (o) =>
-        o.status == "Selesai" || o.status == "Lunas"
-          ? isPaid(o)
-            ? "Lunas"
-            : "Belum Dibayar"
-          : o.status;
+        o.status == "Lunas" || !!o.metode || PAID.has(o.id) || !!PAYD[o.id];
+      /* alur: Dipesan (Baru) → Dibayar (Lunas) → Diproses → Selesai.
+         Pesanan berstatus Lunas dari hari sebelumnya = alur lama (sudah selesai). */
+      const stx = (o) => {
+        const s = o.status;
+        if (s == "Batal") return "Batal";
+        if (s == "Lunas" && dstr(o.ts) < dstr(Date.now())) return "Selesai";
+        if (s == "Selesai") return isPaid(o) ? "Selesai" : "Belum Dibayar";
+        if (s == "Diproses") return "Diproses";
+        return s == "Lunas" || isPaid(o) ? "Dibayar" : "Belum Dibayar";
+      };
       const tg = (o) =>
         `<span class="tag ${stx(o).replace(/ /g, "")}">${stx(o)}</span>`;
       const mt = (o, f) =>
         f == "Semua"
           ? true
           : f == "Aktif"
-          ? o.status == "Baru" || o.status == "Diproses"
+          ? ["Belum Dibayar", "Dibayar", "Diproses"].includes(stx(o))
           : stx(o) == f;
-      const payBtn = (o) => {
-        const s = stx(o);
-        return s == "Belum Dibayar"
-          ? `<button class="bt" style="margin:0;grid-column:1/-1" onclick="openPay('${o.id}')">💵 Bayar</button>`
-          : s == "Lunas"
-          ? `<button class="bt2" style="margin:0;grid-column:1/-1" onclick="openPay('${o.id}')">🧾 Lihat / cetak struk</button>`
-          : "";
+      const cancelBtn = (id) =>
+        `<button class="bt2" style="margin:0" onclick="if(confirm('Batalkan pesanan ini?'))setSt('${id}','Batal')">Batalkan</button>`;
+      function actBtns(o) {
+        const s = stx(o),
+          id = o.id,
+          b = (fn, label, cls, bg) =>
+            `<button class="${cls || "bt"}" style="margin:0;${
+              bg ? "background:" + bg : ""
+            }" onclick="${fn}">${label}</button>`,
+          strk = b(`openPay('${id}')`, "🧾 Struk", "bt2");
+        if (s == "Belum Dibayar")
+          return o.status == "Baru"
+            ? b(`openPay('${id}')`, "💵 Bayar") + cancelBtn(id)
+            : `<button class="bt" style="margin:0;grid-column:1/-1" onclick="openPay('${id}')">💵 Bayar</button>`;
+        if (s == "Dibayar") return b(`setSt('${id}','Diproses')`, "Proses") + strk;
+        if (s == "Diproses")
+          return (
+            b(`setSt('${id}','Selesai')`, "Selesai", "bt", "var(--ok)") +
+            (isPaid(o) ? strk : b(`openPay('${id}')`, "💵 Bayar", "bt2"))
+          );
+        if (s == "Selesai")
+          return `<button class="bt2" style="margin:0;grid-column:1/-1" onclick="openPay('${id}')">🧾 Lihat / cetak struk</button>`;
+        return "";
+      }
+
+      /* ===== NOTIFIKASI ORDER (LONCENG) ===== */
+      const NREAD = new Set(LS.get("pos_nread") || []);
+      let NFO = false;
+      const nfList = () =>
+        ORD.filter((o) => o.status == "Baru" && !isPaid(o))
+          .slice()
+          .sort((a, b) => b.ts - a.ts)
+          .slice(0, 30);
+      const nfUnread = () => nfList().filter((o) => !NREAD.has(o.id)).length;
+      const nfSave = () => LS.set("pos_nread", [...NREAD].slice(-300));
+      const ago = (t) => {
+        const m = Math.floor((Date.now() - t) / 60000);
+        return m < 1
+          ? "baru saja"
+          : m < 60
+          ? m + " menit lalu"
+          : m < 1440
+          ? Math.floor(m / 60) + " jam lalu"
+          : fdt2(t);
       };
+      const bell = () => {
+        const n = nfUnread();
+        return `<button class="ib bell" aria-label="Notifikasi pesanan${
+          n ? ", " + n + " belum dibaca" : ""
+        }" aria-haspopup="true" aria-expanded="${NFO}" onclick="toggleNf()"><i class="fa-regular fa-bell"></i><i class="nb nbn" ${
+          n ? "" : "hidden"
+        }>${n > 99 ? "99+" : n}</i></button>`;
+      };
+      function renderNf() {
+        const el = $("#nfx");
+        if (!el) return;
+        if (!NFO) {
+          el.innerHTML = "";
+          return;
+        }
+        const L = nfList(),
+          bt = document.querySelector(".bell"),
+          r = bt ? bt.getBoundingClientRect() : null,
+          top = r ? Math.round(r.bottom + 8) : 64,
+          right = r ? Math.max(8, Math.round(innerWidth - r.right)) : 12;
+        el.innerHTML = `<div class="nfp" role="menu" aria-label="Notifikasi pesanan" style="top:${top}px;right:${right}px"><div class="nfh"><b>Notifikasi pesanan</b>${
+          L.some((o) => !NREAD.has(o.id))
+            ? `<a onclick="nfReadAll()">Tandai semua dibaca</a>`
+            : ""
+        }</div>${
+          L.map(
+            (o) =>
+              `<button class="nfi ${
+                NREAD.has(o.id) ? "" : "un"
+              }" role="menuitem" onclick="nfGo('${esc(
+                o.id
+              )}')"><span class="nfdot"></span><span style="flex:1;min-width:0"><b>${esc(
+                lok(o)
+              )} · ${esc(o.nama)}</b><br><small>${sm(
+                (o.items || []).map((i) => i.qty)
+              )} item · ${rp(
+                o.total
+              )} · menunggu pembayaran</small></span><small class="nft">${ago(
+                o.ts
+              )}</small></button>`
+          ).join("") ||
+          `<div class="empty" style="padding:18px 8px"><b>Belum ada notifikasi</b>Pesanan baru dari customer muncul di sini.</div>`
+        }</div>`;
+      }
+      function toggleNf() {
+        NFO = !NFO;
+        renderNf();
+        const b = document.querySelector(".bell");
+        if (b) b.setAttribute("aria-expanded", NFO);
+      }
+      function updNf() {
+        const n = nfUnread();
+        document.querySelectorAll(".nbn").forEach((el) => {
+          el.textContent = n > 99 ? "99+" : n;
+          el.hidden = !n;
+        });
+        if (NFO) renderNf();
+      }
+      function nfReadAll() {
+        nfList().forEach((o) => NREAD.add(o.id));
+        nfSave();
+        updNf();
+      }
+      function nfGo(id) {
+        NREAD.add(id);
+        nfSave();
+        NFO = false;
+        renderNf();
+        FIL = "Belum Dibayar";
+        if (MODE == "admin") {
+          PG = "Order";
+          drw(0);
+        }
+        REDRAW();
+        setTimeout(() => {
+          const c = document.querySelector('[data-oid="' + id + '"]');
+          if (!c) return;
+          c.scrollIntoView({ behavior: "smooth", block: "center" });
+          c.classList.add("nfhl");
+          setTimeout(() => c.classList.remove("nfhl"), 2500);
+        }, 60);
+      }
       function todayBox(L) {
         const td = dstr(Date.now()),
           pd = L.filter((o) => isPaid(o) && dstr(o.ts) == td),
@@ -2530,7 +2773,11 @@
           o
         )}</div>${
           p
-            ? `<div class="r2"><button class="bt" style="margin:12px 0 0;background:#25d366;color:#fff;box-shadow:none" onclick="sendWA('${id}')">Kirim WhatsApp</button><button class="bt" style="margin:12px 0 0" onclick="printStruk('${id}')">Cetak struk</button></div>`
+            ? `<div class="r2"><button class="bt" style="margin:12px 0 0;background:#25d366;color:#fff;box-shadow:none" onclick="sendWA('${id}')">Kirim WhatsApp</button><button class="bt" style="margin:12px 0 0" onclick="printStruk('${id}')">Cetak struk</button></div>${
+              stx(o) == "Dibayar"
+                ? `<button class="bt" style="margin:8px 0 0;background:var(--ok)" onclick="closeD();setSt('${id}','Diproses')">Proses pesanan sekarang</button>`
+                : ""
+            }`
             : `<div style="display:flex;gap:8px;margin-top:12px">${pm}</div>${
                 PY.m == "Cash" ? cash : qris
               }<button class="bt" id="pyb" onclick="payNow('${id}')">Konfirmasi pembayaran ${
@@ -2581,10 +2828,10 @@
       const pills = (c) =>
         [
           "Aktif",
-          "Baru",
-          "Diproses",
           "Belum Dibayar",
-          "Lunas",
+          "Dibayar",
+          "Diproses",
+          "Selesai",
           "Batal",
           "Semua",
         ]
@@ -2601,17 +2848,11 @@
         const L = ORD.filter((o) => mt(o, FIL))
           .slice()
           .reverse();
-        const stBtn = (id, to, label, bg) =>
-          `<button class="bt" style="margin:0;${
-            bg ? "background:" + bg : ""
-          }" onclick="setSt('${id}','${to}')">${label}</button>`;
-        const cancel = (id) =>
-          `<button class="bt2" style="margin:0" onclick="if(confirm('Batalkan pesanan ini?'))setSt('${id}','Batal')">Batalkan</button>`;
         return `<section class="pan"><div class="top"><h2>Pesanan Masuk</h2><small style="color:var(--mu)">diperbarui otomatis</small></div>${top}<div class="grid k">${
           L.map(
             (o) => `<div class="card ${
               o.status == "Baru" ? "new" : ""
-            }" style="padding:14px"><div style="display:flex;justify-content:space-between;align-items:center"><span class="meja">${
+            }" data-oid="${esc(o.id)}" style="padding:14px"><div style="display:flex;justify-content:space-between;align-items:center"><span class="meja">${
               o.tipe == "Take Away" ? "Take Away" : "Bangku " + esc(o.meja)
             }</span><span style="display:flex;gap:6px;align-items:center">${tpl(
               o
@@ -2634,13 +2875,7 @@
   }<div class="tt" style="margin:0"><span>Total</span><span>${rp(
               o.total
             )}</span></div>
-  <div class="r2">${
-    o.status == "Baru"
-      ? stBtn(o.id, "Diproses", "Proses") + cancel(o.id)
-      : o.status == "Diproses"
-      ? stBtn(o.id, "Selesai", "Selesai", "var(--ok)") + cancel(o.id)
-      : payBtn(o)
-  }</div></div>`
+  <div class="r2">${actBtns(o)}</div></div>`
           ).join("") ||
           `<div class="empty" style="grid-column:1/-1"><b>Belum ada pesanan</b>Pesanan baru muncul di sini dengan bunyi notifikasi.</div>`
         }</div></section>`;
@@ -2650,12 +2885,14 @@
           head(
             pills("pill"),
             tail() +
-              `<button class="ib" onclick="MUTE=!MUTE;if(!MUTE){AC&&AC.resume();beep()}drawK()">${
+              bell() +
+              `<button class="ib" onclick="setSound(MUTE);drawK()">${
                 MUTE ? "🔇 Mati" : "🔔 Suara"
               }</button>`
           ) +
           todayBox(ORD) +
           ordersView();
+        renderNf();
       }
 
       /* ================= ADMIN ================= */
@@ -2823,6 +3060,7 @@
           el.textContent = n > 99 ? "99+" : n;
           el.hidden = !n;
         });
+        updNf();
       }
       const AIC = { Dashboard: "", Menu: "", Order: "", Setting: "" };
       const HB = `<button class="ib hb" aria-label="Buka menu" aria-controls="drw" onclick="drw(1)"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14"/></svg><i class="nb nbc" hidden aria-label="pesanan baru"></i></button>`;
@@ -2849,9 +3087,7 @@
                     }" onclick="goA('${p}')">${AIC[p]} ${p}${nbd(p)}</button>`
                 )
                 .join("") +
-              `<hr><button class="di" onclick="MUTE=!MUTE;fillDrawer()">${
-                MUTE ? "🔇 Suara mati" : "🔔 Suara aktif"
-              }</button><button class="di" onclick="drw(0);alogout()">Keluar</button><div style="padding:6px 14px">${tail()}</div>`
+              `<hr><button class="di" onclick="drw(0);alogout()">Keluar</button><div style="padding:6px 14px">${tail()}</div>`
             : "");
       }
       function drawA() {
@@ -2869,9 +3105,7 @@
               .join("")
           : "";
         const rt = AK
-          ? `<span class="hm">${tail()}</span><button class="ib hm" aria-label="Suara" onclick="MUTE=!MUTE;drawA()">${
-              MUTE ? "🔇" : "🔔"
-            }</button><button class="ib hm" onclick="alogout()">Keluar</button>${HB}`
+          ? `<span class="hm">${tail()}</span>${bell()}<button class="ib hm" onclick="alogout()">Keluar</button>${HB}`
           : `<button class="ib" onclick="alogin()">Masuk</button>`;
         $("#app").innerHTML =
           head(nav, rt, "adm") +
@@ -3274,6 +3508,9 @@
             ? `<div class="r2" style="margin-top:8px"><button class="bt2" style="margin:0" onclick="copyL('')">Salin tautan customer</button><button class="bt2" style="margin:0" onclick="copyL('#kasir')">Salin tautan kasir</button></div>`
             : ""
         }</section>`;
+        const snd = `<section class="pan" style="margin-top:12px"><h2>Suara Notifikasi</h2><label class="fl" style="display:flex;gap:8px;align-items:center;cursor:pointer;font-size:14px;color:var(--tx)"><input type="checkbox" style="width:auto" ${
+          MUTE ? "" : "checked"
+        } onchange="setSound(this.checked)">Bunyikan suara saat ada pesanan baru</label><small style="color:var(--mu)">Berlaku di perangkat ini. Lonceng notifikasi di header tetap aktif.</small><button class="bt2" style="margin-top:12px" onclick="testSound()">Coba suara</button></section>`;
         if (!AK) return conn;
         SF = SF || { ...SET, kat: katBase() };
         SF.kat = SF.kat || katBase();
@@ -3330,6 +3567,7 @@
     .join("")}</div>
   <button class="bt2" style="margin-top:0" onclick="SF.tema={...DT};applyTheme(SF.tema);drawA()">Kembalikan warna awal</button>
   <button class="bt" id="ss" onclick="saveSet()">Simpan pengaturan</button></section>` +
+          snd +
           conn
         );
       }
@@ -3389,8 +3627,19 @@
           $("#cfm").innerHTML = "";
           if (STO) closeStatus();
           if ($("#fdl")) closeFilter();
+          if (NFO) {
+            NFO = false;
+            renderNf();
+          }
         }
       });
+      addEventListener("pointerdown", (e) => {
+        if (NFO && !e.target.closest(".nfp") && !e.target.closest(".bell")) {
+          NFO = false;
+          renderNf();
+        }
+      });
+      addEventListener("resize", () => NFO && renderNf());
       /* ================= START ================= */
       if (MODE == "admin") admin();
       else if (!URLX) notConn();
