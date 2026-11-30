@@ -1336,12 +1336,26 @@
       .acn {
         min-width: 0;
       }
+      .asbr,
+      .asn,
+      .asf,
+      .atc {
+        background: var(--cd);
+        border-radius: 22px;
+        box-shadow: var(--sh);
+      }
       .asb .asbr {
         display: flex;
         align-items: center;
         gap: 12px;
         padding: 16px;
-        border-bottom: 1px solid var(--ln);
+      }
+      .atc {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-height: 52px;
+        padding: 0 18px;
       }
       .asbr b {
         display: block;
@@ -1406,7 +1420,6 @@
         align-items: center;
         gap: 10px;
         padding: 14px 16px;
-        border-top: 1px solid var(--ln);
       }
       .asf > div {
         flex: 1;
@@ -1442,10 +1455,8 @@
         z-index: 5;
         align-items: center;
         gap: 12px;
-        height: 64px;
-        padding: 0 28px;
-        background: var(--cd);
-        border-bottom: 1px solid var(--ln);
+        padding: 16px 28px 8px;
+        background: var(--bg);
       }
       .atb .dt {
         color: var(--mu);
@@ -1481,7 +1492,7 @@
         }
         .ash {
           display: grid;
-          grid-template-columns: 264px minmax(0, 1fr);
+          grid-template-columns: 280px minmax(0, 1fr);
           min-height: 100vh;
         }
         .mobhd {
@@ -1493,14 +1504,14 @@
           position: sticky;
           top: 0;
           height: 100vh;
-          background: var(--cd);
-          border-right: 1px solid var(--ln);
+          gap: 12px;
+          padding: 16px 0 16px 16px;
         }
         .atb {
           display: flex;
         }
         .acn {
-          padding: 24px 28px 60px;
+          padding: 12px 28px 60px;
           max-width: 1400px;
         }
       }
@@ -1723,6 +1734,17 @@
         border-radius: 16px;
         box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18);
         padding: 6px;
+      }
+      @media (max-width: 600px) {
+        .nfp {
+          border-radius: 18px;
+        }
+        .nfi {
+          padding: 12px 10px;
+        }
+        .nfi b {
+          overflow-wrap: anywhere;
+        }
       }
       .nfh {
         display: flex;
@@ -3174,7 +3196,14 @@
           r = bt ? bt.getBoundingClientRect() : null,
           top = r ? Math.round(r.bottom + 8) : 64,
           right = r ? Math.max(8, Math.round(innerWidth - r.right)) : 12;
-        el.innerHTML = `<div class="nfp" role="menu" aria-label="Notifikasi pesanan" style="top:${top}px;right:${right}px"><div class="nfh"><b>Notifikasi pesanan</b>${
+        const nar = innerWidth <= 600,
+          pos = nar
+            ? `top:${top}px;left:8px;right:8px;width:auto;max-height:${Math.max(
+                200,
+                innerHeight - top - 12
+              )}px`
+            : `top:${top}px;right:${right}px`;
+        el.innerHTML = `<div class="nfp" role="menu" aria-label="Notifikasi pesanan" style="${pos}"><div class="nfh"><b>Notifikasi pesanan</b>${
           L.some((o) => !NREAD.has(o.id))
             ? `<a onclick="nfReadAll()">Tandai semua dibaca</a>`
             : ""
@@ -3770,10 +3799,10 @@
               )}</nav><div class="asf"><span class="av" aria-hidden="true">AD</span><div><b>Admin</b><small>${esc(
               SET.nama
             )}</small></div><button class="ib" style="padding:0 12px" aria-label="Keluar" title="Keluar" onclick="alogout()"><i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i></button></div></aside>`,
-            top = `<header class="atb"><span class="dt">${new Date().toLocaleDateString(
+            top = `<header class="atb"><span class="atc dt"><i class="fa-regular fa-calendar" aria-hidden="true"></i>${new Date().toLocaleDateString(
               "id-ID",
               { weekday: "long", day: "numeric", month: "long", year: "numeric" }
-            )}</span><span style="margin-left:auto;display:flex;gap:10px;align-items:center">${tail()}${bell()}<span class="av" aria-hidden="true">AD</span></span></header>`;
+            )}</span><span class="atc" style="margin-left:auto">${tail()}${bell()}<span class="av" aria-hidden="true">AD</span></span></header>`;
           $("#app").innerHTML = `<div class="ash">${side}<div class="amn">${head(
             nav,
             rt,
