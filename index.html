@@ -1328,6 +1328,182 @@
           animation: none;
         }
       }
+      /* ===== ADMIN: sidebar kiri + topbar (desktop) ===== */
+      .asb,
+      .atb {
+        display: none;
+      }
+      .acn {
+        min-width: 0;
+      }
+      .asb .asbr {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 16px;
+        border-bottom: 1px solid var(--ln);
+      }
+      .asbr b {
+        display: block;
+        font-size: 15px;
+        line-height: 1.2;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .asbr small {
+        display: block;
+        font-size: 10.5px;
+        letter-spacing: 0.12em;
+        color: var(--mu);
+        margin-top: 2px;
+      }
+      .asbr > div {
+        min-width: 0;
+      }
+      .asn {
+        flex: 1;
+        overflow-y: auto;
+        padding: 8px 12px 12px;
+      }
+      .asg {
+        font-size: 10.5px;
+        letter-spacing: 0.12em;
+        color: var(--mu);
+        padding: 16px 12px 6px;
+      }
+      .asi {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        width: 100%;
+        padding: 10px 12px;
+        border-radius: 10px;
+        color: var(--mu);
+        font-size: 14.5px;
+        font-weight: 500;
+        text-align: left;
+      }
+      .asi i:first-child {
+        width: 20px;
+        text-align: center;
+        font-size: 15px;
+      }
+      .asi:hover {
+        background: var(--soft);
+        color: var(--tx);
+      }
+      .asi.on {
+        background: var(--soft);
+        color: var(--tx);
+        font-weight: 700;
+      }
+      .asi .nb {
+        margin-left: auto;
+      }
+      .asf {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 14px 16px;
+        border-top: 1px solid var(--ln);
+      }
+      .asf > div {
+        flex: 1;
+        min-width: 0;
+      }
+      .asf b {
+        display: block;
+        font-size: 14px;
+      }
+      .asf small {
+        display: block;
+        color: var(--mu);
+        font-size: 12px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .av {
+        flex: none;
+        width: 36px;
+        height: 36px;
+        border-radius: 50%;
+        background: var(--pr);
+        color: var(--pt);
+        display: grid;
+        place-items: center;
+        font-size: 12px;
+        font-weight: 700;
+      }
+      .atb {
+        position: sticky;
+        top: 0;
+        z-index: 5;
+        align-items: center;
+        gap: 12px;
+        height: 64px;
+        padding: 0 28px;
+        background: var(--cd);
+        border-bottom: 1px solid var(--ln);
+      }
+      .atb .dt {
+        color: var(--mu);
+        font-size: 14px;
+      }
+      .ph1 {
+        margin: 0 0 18px;
+      }
+      .ph1 h1 {
+        margin: 0;
+        font-size: 28px;
+        letter-spacing: -0.5px;
+      }
+      .ph1 p {
+        margin: 4px 0 0;
+        color: var(--mu);
+      }
+      @media (max-width: 900px) {
+        .ph1 {
+          margin: 4px 2px 12px;
+        }
+        .ph1 h1 {
+          font-size: 22px;
+        }
+        .ph1 p {
+          font-size: 13px;
+        }
+      }
+      @media (min-width: 901px) {
+        #app:has(.ash) {
+          max-width: none;
+          padding: 0;
+        }
+        .ash {
+          display: grid;
+          grid-template-columns: 264px minmax(0, 1fr);
+          min-height: 100vh;
+        }
+        .mobhd {
+          display: none;
+        }
+        .asb {
+          display: flex;
+          flex-direction: column;
+          position: sticky;
+          top: 0;
+          height: 100vh;
+          background: var(--cd);
+          border-right: 1px solid var(--ln);
+        }
+        .atb {
+          display: flex;
+        }
+        .acn {
+          padding: 24px 28px 60px;
+          max-width: 1400px;
+        }
+      }
       /* admin desktop: Logo, nama toko, lalu navbar horizontal di kiri */
       .hd .nv.adm {
         justify-content: flex-start;
@@ -2992,7 +3168,9 @@
           return;
         }
         const L = nfList(),
-          bt = document.querySelector(".bell"),
+          bt = [...document.querySelectorAll(".bell")].find(
+            (b) => b.getClientRects().length
+          ),
           r = bt ? bt.getBoundingClientRect() : null,
           top = r ? Math.round(r.bottom + 8) : 64,
           right = r ? Math.max(8, Math.round(innerWidth - r.right)) : 12;
@@ -3023,8 +3201,9 @@
       function toggleNf() {
         NFO = !NFO;
         renderNf();
-        const b = document.querySelector(".bell");
-        if (b) b.setAttribute("aria-expanded", NFO);
+        document
+          .querySelectorAll(".bell")
+          .forEach((b) => b.setAttribute("aria-expanded", NFO));
       }
       function updNf() {
         const n = nfUnread();
@@ -3492,7 +3671,18 @@
         });
         updNf();
       }
-      const AIC = { Dashboard: "", Menu: "", Order: "", Setting: "" };
+      const AIC = {
+        Dashboard: '<i class="fa-solid fa-table-columns" aria-hidden="true"></i>',
+        Order: '<i class="fa-solid fa-bag-shopping" aria-hidden="true"></i>',
+        Menu: '<i class="fa-solid fa-utensils" aria-hidden="true"></i>',
+        Setting: '<i class="fa-solid fa-gear" aria-hidden="true"></i>',
+      };
+      const APT = {
+        Dashboard: ["Dashboard", "Ringkasan penjualan dan pesanan toko kamu."],
+        Order: ["Order", "Pantau pesanan masuk, pembayaran, dan proses."],
+        Menu: ["Menu", "Kelola daftar menu, harga, stok, dan pilihan topping."],
+        Setting: ["Setting", "Atur identitas toko, suara notifikasi, dan koneksi."],
+      };
       const HB = `<button class="ib hb" aria-label="Buka menu" aria-controls="drw" onclick="drw(1)"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14"/></svg><i class="nb nbc" hidden aria-label="pesanan baru"></i></button>`;
       const drw = (o) => {
         $("#drw").classList.toggle("open", !!o);
@@ -3537,15 +3727,64 @@
         const rt = AK
           ? `<span class="hm">${tail()}</span>${bell()}<button class="ib hm" onclick="alogout()">Keluar</button>${HB}`
           : `<button class="ib" onclick="alogin()">Masuk</button>`;
-        $("#app").innerHTML =
-          head(nav, rt, "adm") +
-          {
-            Dashboard: pDash,
-            Menu: pMenu,
-            Order: () =>
-              ordersView(`<div class="chips">${pills("chip")}</div>`),
-            Setting: pSet,
-          }[PG]();
+        const body = {
+          Dashboard: pDash,
+          Menu: pMenu,
+          Order: () => ordersView(`<div class="chips">${pills("chip")}</div>`),
+          Setting: pSet,
+        }[PG]();
+        if (!AK) $("#app").innerHTML = head(nav, rt, "adm") + body;
+        else {
+          const grp = [
+              ["OVERVIEW", ["Dashboard"]],
+              ["TOKO", ["Order", "Menu"]],
+              ["SISTEM", ["Setting"]],
+            ],
+            mk = `<span class="mk" style="overflow:hidden">${
+              SET.logo
+                ? `<img src="${esc(
+                    SET.logo
+                  )}" alt="" style="width:100%;height:100%;object-fit:cover">`
+                : "🍜"
+            }</span>`,
+            side = `<aside class="asb" aria-label="Navigasi admin"><div class="asbr">${mk}<div><b>${esc(
+              SET.nama
+            )}</b><small>ADMIN</small></div></div><nav class="asn">${grp
+              .map(
+                ([g, ps]) =>
+                  `<div class="asg">${g}</div>${ps
+                    .map(
+                      (p) =>
+                        `<button class="asi ${
+                          p == PG ? "on" : ""
+                        }" ${
+                          p == PG ? 'aria-current="page"' : ""
+                        } onclick="PG='${p}';drawA()">${AIC[p]}<span>${p}</span>${nbd(
+                          p
+                        )}</button>`
+                    )
+                    .join("")}`
+              )
+              .join(
+                ""
+              )}</nav><div class="asf"><span class="av" aria-hidden="true">AD</span><div><b>Admin</b><small>${esc(
+              SET.nama
+            )}</small></div><button class="ib" style="padding:0 12px" aria-label="Keluar" title="Keluar" onclick="alogout()"><i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i></button></div></aside>`,
+            top = `<header class="atb"><span class="dt">${new Date().toLocaleDateString(
+              "id-ID",
+              { weekday: "long", day: "numeric", month: "long", year: "numeric" }
+            )}</span><span style="margin-left:auto;display:flex;gap:10px;align-items:center">${tail()}${bell()}<span class="av" aria-hidden="true">AD</span></span></header>`;
+          $("#app").innerHTML = `<div class="ash">${side}<div class="amn">${head(
+            nav,
+            rt,
+            "adm"
+          ).replace(
+            '<header class="hd">',
+            '<header class="hd mobhd">'
+          )}${top}<div class="acn"><div class="ph1"><h1>${
+            APT[PG][0]
+          }</h1><p>${APT[PG][1]}</p></div>${body}</div></div></div>`;
+        }
         fillDrawer();
         updNb();
       }
