@@ -1328,6 +1328,11 @@
           animation: none;
         }
       }
+      /* admin desktop: Logo, nama toko, lalu navbar horizontal di kiri */
+      .hd .nv.adm {
+        justify-content: flex-start;
+        margin-left: 12px;
+      }
       /* tombol Add pada kartu menu */
       .add.at {
         width: auto;
@@ -1396,6 +1401,36 @@
       .pgq .qt span {
         min-width: 28px;
         font-size: 18px;
+      }
+      .pgs {
+        display: none;
+      }
+      @media (min-width: 1000px) {
+        .pgw {
+          max-width: 1040px;
+          display: grid;
+          grid-template-columns: minmax(0, 1fr) 340px;
+          gap: 24px;
+          align-items: start;
+          padding-bottom: 40px;
+        }
+        .pgs {
+          display: block;
+          position: sticky;
+          top: 84px;
+        }
+        .pgs .qt button {
+          width: 46px;
+          height: 46px;
+        }
+        .pgs .qt span {
+          min-width: 44px;
+          font-size: 24px;
+        }
+        .pgq,
+        .pgf {
+          display: none;
+        }
       }
       .prt {
         border: 1px solid var(--ln);
@@ -2142,28 +2177,6 @@
           (s, g, gi) => s + sel[gi].reduce((a, oi) => a + (+g.o[oi].h || 0), 0),
           0
         );
-      function howTo(p, G) {
-        const g = G.find((x) => !x.m && x.o.length > 1);
-        if (g)
-          return (
-            "Ingin pesan 2 " +
-            p.name +
-            ", 1 " +
-            g.o[0].n +
-            " dan 1 " +
-            g.o[1].n +
-            "? Tekan + di Jumlah sampai 2, lalu pilih " +
-            g.n +
-            " “" +
-            g.o[0].n +
-            "” di Porsi 1 dan “" +
-            g.o[1].n +
-            "” di Porsi 2. Setiap porsi bisa punya pilihan sendiri."
-          );
-        return G.length
-          ? "Atur pilihan untuk tiap porsi. Tekan + di Jumlah untuk menambah porsi dengan pilihan yang berbeda."
-          : "Tekan + di Jumlah untuk menambah porsi, lalu tekan Tambah ke Pesanan.";
-      }
       function openOpt(id) {
         const p = MENU.find((x) => x.id == id);
         if (!p || p.stock < 1) return;
@@ -2191,7 +2204,27 @@
         const old = el.querySelector(".pgm"),
           st = old && !top ? old.scrollTop : 0,
           G = opsOf(p),
-          sum = PO.P.reduce((s, sel) => s + p.price + poExtraOf(p, sel), 0);
+          sum = PO.P.reduce((s, sel) => s + p.price + poExtraOf(p, sel), 0),
+          stp = `<div class="qt"><button class="m" aria-label="Kurangi" onclick="poLess()">−</button><span>${PO.P.length}</span><button aria-label="Tambah" onclick="poMore()">+</button></div>`,
+          grp = {};
+        PO.P.forEach((sel) => {
+          const arr = [];
+          G.forEach((g, gi) => sel[gi].forEach((oi) => arr.push(gi + "." + oi)));
+          const k = lineKey(p.id, arr);
+          (grp[k] = grp[k] || { n: 0, arr }).n++;
+        });
+        const sumLines = Object.values(grp)
+            .map((x) => {
+              const os = selOpts(p, x.arr),
+                ex = os.reduce((s, o) => s + o.h, 0);
+              return `<div style="display:flex;justify-content:space-between;gap:10px;font-size:14px;padding:4px 0"><span>${
+                x.n
+              }× ${esc(p.name)}${
+                os.length ? " (" + esc(os.map((o) => o.n).join(", ")) + ")" : ""
+              }</span><b>${rp(x.n * (p.price + ex))}</b></div>`;
+            })
+            .join(""),
+          errH = POE ? `<div class="err" style="margin:0 0 8px">${esc(POE)}</div>` : "";
         el.innerHTML = `<div class="pgm" role="dialog" aria-modal="true" aria-label="${esc(
           p.name
         )}">
@@ -2199,6 +2232,7 @@
     p.name
   )}</b></div>
   <div class="pgw">
+   <div style="min-width:0">
     <div class="ph" style="aspect-ratio:16/9">${pic(p)}</div>
     <div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-top:12px"><h2 style="margin:0">${esc(
       p.name
@@ -2211,54 +2245,56 @@
         }</span></div>
     ${
       p.ket
-        ? `<p style="color:var(--mu);margin:8px 0 0;font-size:14px;white-space:pre-line">${esc(
+        ? `<div class="hnt"><b>Keterangan</b><div style="white-space:pre-line;margin-top:2px">${esc(
             p.ket
-          )}</p>`
+          )}</div></div>`
         : ""
     }
-    <div class="hnt"><b>Cara memesan</b><br>${esc(howTo(p, G))}</div>
-    <div class="pgq"><b>Jumlah</b><div class="qt"><button class="m" aria-label="Kurangi porsi" onclick="poLess()">−</button><span>${
-      PO.P.length
-    }</span><button aria-label="Tambah porsi" onclick="poMore()">+</button></div></div>
-    ${PO.P.map(
-      (sel, pi) =>
-        `<div class="prt"><div class="top" style="margin-bottom:4px"><b>Porsi ${
-          pi + 1
-        }</b><span style="display:flex;gap:8px;align-items:center"><small style="color:var(--mu)">${rp(
-          p.price + poExtraOf(p, sel)
-        )}</small>${
-          PO.P.length > 1
-            ? `<button class="ib" style="height:32px;padding:0 10px" aria-label="Hapus porsi ${
+    <div class="pgq"><b>Jumlah</b>${stp}</div>
+    ${
+      G.length
+        ? PO.P.map(
+            (sel, pi) =>
+              `<div class="prt"><div class="top" style="margin-bottom:4px"><b>Porsi ${
                 pi + 1
-              }" onclick="poDel(${pi})"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>`
-            : ""
-        }</span></div>${
-          G.map(
-            (g, gi) =>
-              `<div class="opg"><h3>${esc(g.n)}<small>${
-                g.m ? "Boleh lebih dari satu" : "Pilih satu"
-              } · ${
-                g.r ? "Wajib" : "Opsional"
-              }</small></h3><div class="chips" style="flex-wrap:wrap;overflow:visible">${g.o
-                .map(
-                  (o, oi) =>
-                    `<button class="chip ${
-                      sel[gi].includes(oi) ? "on" : ""
-                    }" role="${g.m ? "checkbox" : "radio"}" aria-checked="${sel[
-                      gi
-                    ].includes(oi)}" onclick="poSel(${pi},${gi},${oi})">${esc(
-                      o.n
-                    )}${+o.h ? " +" + rp(o.h) : ""}</button>`
-                )
-                .join("")}</div></div>`
-          ).join("") ||
-          `<small style="color:var(--mu)">Tidak ada pilihan tambahan untuk menu ini</small>`
-        }</div>`
-    ).join("")}
+              }</b><span style="display:flex;gap:8px;align-items:center"><small style="color:var(--mu)">${rp(
+                p.price + poExtraOf(p, sel)
+              )}</small>${
+                PO.P.length > 1
+                  ? `<button class="ib" style="height:32px;padding:0 10px" aria-label="Hapus porsi ${
+                      pi + 1
+                    }" onclick="poDel(${pi})"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>`
+                  : ""
+              }</span></div>${G.map(
+                (g, gi) =>
+                  `<div class="opg"><h3>${esc(g.n)}<small>${
+                    g.m ? "Boleh lebih dari satu" : "Pilih satu"
+                  } · ${
+                    g.r ? "Wajib" : "Opsional"
+                  }</small></h3><div class="chips" style="flex-wrap:wrap;overflow:visible">${g.o
+                    .map(
+                      (o, oi) =>
+                        `<button class="chip ${
+                          sel[gi].includes(oi) ? "on" : ""
+                        }" role="${g.m ? "checkbox" : "radio"}" aria-checked="${sel[
+                          gi
+                        ].includes(oi)}" onclick="poSel(${pi},${gi},${oi})">${esc(
+                          o.n
+                        )}${+o.h ? " +" + rp(o.h) : ""}</button>`
+                    )
+                    .join("")}</div></div>`
+              ).join("")}</div>`
+          ).join("")
+        : ""
+    }
+   </div>
+   <div class="pgs"><div class="prt" style="margin-top:0"><b>Jumlah</b><div style="display:flex;justify-content:center;margin:14px 0">${stp}</div>${sumLines}<div style="display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid var(--ln);margin-top:8px;padding-top:10px"><span style="color:var(--mu)">Total · ${
+          PO.P.length
+        } porsi</span><b style="font-size:20px">${rp(
+          sum
+        )}</b></div><div style="margin-top:12px">${errH}<button class="bt" style="margin:0;width:100%" onclick="poOk()">Tambah ke Pesanan</button></div></div></div>
   </div>
-  <div class="pgf">${
-    POE ? `<div class="err" style="margin:0 0 8px;max-width:640px;margin-inline:auto">${esc(POE)}</div>` : ""
-  }<div class="pgfi"><div><small style="color:var(--mu)">Total · ${
+  <div class="pgf"><div style="max-width:640px;margin:0 auto">${errH}</div><div class="pgfi"><div><small style="color:var(--mu)">Total · ${
           PO.P.length
         } porsi</small><br><b style="font-size:18px">${rp(
           sum
