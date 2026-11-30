@@ -1589,22 +1589,35 @@
         min-width: 28px;
         font-size: 18px;
       }
-      .pgs {
+      .pgs,
+      .pgx {
         display: none;
+      }
+      .pgfe {
+        max-width: 640px;
+        margin: 0 auto;
       }
       @media (min-width: 1000px) {
         .pgw {
           max-width: 1040px;
           display: grid;
-          grid-template-columns: minmax(0, 1fr) 340px;
+          grid-template-columns: 420px minmax(0, 1fr);
           gap: 24px;
           align-items: start;
-          padding-bottom: 40px;
+        }
+        .pgl {
+          position: sticky;
+          top: 84px;
         }
         .pgs {
           display: block;
-          position: sticky;
-          top: 84px;
+          margin-top: 14px;
+        }
+        .pgx {
+          display: block;
+        }
+        .pgr .prt:first-child {
+          margin-top: 0;
         }
         .pgs .qt button {
           width: 46px;
@@ -1614,9 +1627,12 @@
           min-width: 44px;
           font-size: 24px;
         }
-        .pgq,
-        .pgf {
+        .pgq {
           display: none;
+        }
+        .pgf .pgfi,
+        .pgf .pgfe {
+          max-width: 1040px;
         }
       }
       .prt {
@@ -2430,7 +2446,7 @@
     p.name
   )}</b></div>
   <div class="pgw">
-   <div style="min-width:0">
+   <div class="pgl">
     <div class="ph" style="aspect-ratio:16/9">${pic(p)}</div>
     <div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-top:12px"><h2 style="margin:0">${esc(
       p.name
@@ -2449,6 +2465,13 @@
         : ""
     }
     <div class="pgq"><b>Jumlah</b>${stp}</div>
+   <div class="pgs"><div class="prt" style="margin-top:0"><b>Jumlah</b><div style="display:flex;justify-content:center;margin:14px 0">${stp}</div>${sumLines}<div style="display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid var(--ln);margin-top:8px;padding-top:10px"><span style="color:var(--mu)">Total · ${
+          PO.P.length
+        } porsi</span><b style="font-size:20px">${rp(
+          sum
+        )}</b></div></div></div>
+   </div>
+   <div class="pgr">
     ${
       G.length
         ? PO.P.map(
@@ -2485,14 +2508,14 @@
           ).join("")
         : ""
     }
+    ${
+      G.length
+        ? ""
+        : `<div class="prt pgx" style="margin-top:0"><b>Porsi</b><p style="margin:6px 0 0;color:var(--mu);font-size:14px">Menu ini tidak punya pilihan atau topping. Atur jumlah di sebelah kiri.</p></div>`
+    }
    </div>
-   <div class="pgs"><div class="prt" style="margin-top:0"><b>Jumlah</b><div style="display:flex;justify-content:center;margin:14px 0">${stp}</div>${sumLines}<div style="display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid var(--ln);margin-top:8px;padding-top:10px"><span style="color:var(--mu)">Total · ${
-          PO.P.length
-        } porsi</span><b style="font-size:20px">${rp(
-          sum
-        )}</b></div><div style="margin-top:12px">${errH}<button class="bt" style="margin:0;width:100%" onclick="poOk()">Tambah ke Pesanan</button></div></div></div>
   </div>
-  <div class="pgf"><div style="max-width:640px;margin:0 auto">${errH}</div><div class="pgfi"><div><small style="color:var(--mu)">Total · ${
+  <div class="pgf"><div class="pgfe">${errH}</div><div class="pgfi"><div><small style="color:var(--mu)">Total · ${
           PO.P.length
         } porsi</small><br><b style="font-size:18px">${rp(
           sum
@@ -3799,10 +3822,10 @@
               )}</nav><div class="asf"><span class="av" aria-hidden="true">AD</span><div><b>Admin</b><small>${esc(
               SET.nama
             )}</small></div><button class="ib" style="padding:0 12px" aria-label="Keluar" title="Keluar" onclick="alogout()"><i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i></button></div></aside>`,
-            top = `<header class="atb"><span class="atc dt"><i class="fa-regular fa-calendar" aria-hidden="true"></i>${new Date().toLocaleDateString(
+            top = `<header class="atb"><div class="atc" style="flex:1;justify-content:space-between"><span class="dt" style="display:flex;gap:8px;align-items:center"><i class="fa-regular fa-calendar" aria-hidden="true"></i>${new Date().toLocaleDateString(
               "id-ID",
               { weekday: "long", day: "numeric", month: "long", year: "numeric" }
-            )}</span><span class="atc" style="margin-left:auto">${tail()}${bell()}<span class="av" aria-hidden="true">AD</span></span></header>`;
+            )}</span><span style="display:flex;gap:10px;align-items:center">${tail()}${bell()}<span class="av" aria-hidden="true">AD</span></span></div></header>`;
           $("#app").innerHTML = `<div class="ash">${side}<div class="amn">${head(
             nav,
             rt,
