@@ -2623,6 +2623,11 @@
           tot()
         )}</b></p><div class="r2"><button class="bt2" style="margin:12px 0 0" onclick="$('#cfm').innerHTML=''">Tidak</button><button class="bt" style="margin:12px 0 0" onclick="send()">Ya, kirim</button></div></div></div>`;
       }
+      const genId = () => {
+        const a = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789",
+          u = crypto.getRandomValues(new Uint8Array(6));
+        return "P" + [...u].map((x) => a[x % a.length]).join("");
+      };
       async function send() {
         $("#cfm").innerHTML = "";
         document.querySelectorAll("#sb,.sheet .bt").forEach((b) => {
@@ -2637,35 +2642,57 @@
             opt: i.optTxt,
             sel: i.sel,
           }));
+        // Struk langsung tampil (kode order dibuat di perangkat); server mengonfirmasi di belakang layar
+        const o = {
+          id: genId(),
+          tipe: F.tipe,
+          meja: F.tipe == "Take Away" ? "-" : F.meja,
+          nama: F.nama,
+          telp: F.telp,
+          note: F.note,
+          total: tot(),
+          ts: Date.now(),
+          items: L,
+          status: "Baru",
+          pay: "Belum Dibayar",
+          exp: 0,
+          pending: true,
+        };
+        showReceipt(o);
+        const body = () => ({
+          ...F,
+          id: o.id,
+          meja: o.meja,
+          link: location.origin + location.pathname,
+          items: L.map((i) => ({ id: i.id, qty: i.qty, sel: i.sel })),
+        });
         try {
-          const r = await api("order", {
-            ...F,
-            meja: F.tipe == "Take Away" ? "-" : F.meja,
-            link: location.origin + location.pathname,
-            items: L.map((i) => ({ id: i.id, qty: i.qty, sel: i.sel })),
-          });
-          const o = {
+          let r;
+          try {
+            r = await api("order", body());
+          } catch (e) {
+            if (!e.net) throw e;
+            r = await api("order", body()); // koneksi putus: kirim ulang sekali (aman, server mengenali kode yang sama)
+          }
+          Object.assign(o, {
             id: r.id,
-            tipe: F.tipe,
-            meja: F.tipe == "Take Away" ? "-" : F.meja,
-            nama: F.nama,
-            telp: F.telp,
-            note: F.note,
             total: r.total,
-            ts: Date.now(),
-            items: L,
-            status: "Baru",
-            pay: "Belum Dibayar",
             exp: r.exp || 0,
-          };
+            pending: false,
+            ts: Date.now(),
+          });
           fin("note", "");
           CART = {};
           OPEN = false;
           $("#dlg").innerHTML = "";
           afterChg();
           stBadge();
-          showReceipt(o);
+          if (RCP === o && $("#rdl").innerHTML) showReceipt(o);
         } catch (e) {
+          if (RCP === o) {
+            $("#rdl").innerHTML = "";
+            RCP = null;
+          }
           drawPanel(e.message);
         }
       }
@@ -3000,12 +3027,19 @@
         RCP = o;
         $(
           "#rdl"
-        ).innerHTML = `<div class="ov" style="z-index:24" role="dialog" aria-modal="true" aria-label="Struk pesanan"><div class="sheet" style="max-width:400px">
-  <div style="text-align:center"><div style="font-size:40px">✅</div><h2>Pesanan terkirim</h2><p style="color:var(--mu);margin:6px 0 0">Kode order kamu — simpan untuk cek status di tombol 📋 Status</p><div class="kode">${esc(
+        ).innerHTML = `<div class="ov" style="z-index:24" role="dialog" aria-modal="true" aria-label="Struk pesanan" onclick="if(event.target==this)closeRcp()"><div class="sheet" style="max-width:400px">
+  <div style="text-align:center"><h2>Pesanan terkirim</h2><p style="color:var(--mu);margin:6px 0 0">Kode order kamu — simpan untuk cek status di tombol 📋 Status</p><div class="kode">${esc(
     o.id
   )}</div><button class="ib" onclick="copyKode()">Salin kode</button></div>
-  <div class="payn"><b>Langkah berikutnya: bayar di kasir</b><br>Tunjukkan kode order ke kasir. Pesananmu baru diproses setelah pembayaran diterima.</div>
-  ${cdBox(o.exp)}
+  <div class="payn cdw" style="text-align:center"><b style="font-size:16px">Silakan ke kasir untuk pembayaran</b><div style="margin-top:6px">Sisa waktu pembayaran</div>${
+    o.pending
+      ? `<div style="font-size:26px;font-weight:800">--:--</div>`
+      : o.exp > Date.now()
+      ? `<div class="cd" data-exp="${o.exp}" style="font-size:26px;font-weight:800;font-variant-numeric:tabular-nums">${fmtCd(
+          o.exp
+        )}</div>`
+      : ""
+  }<small>Jika waktu habis sebelum pembayaran dikonfirmasi, pesanan akan dibatalkan dan stok dikembalikan.</small></div>
   <div class="rcpbox">${custStruk(o)}</div>
   <div class="r2"><button class="bt2" style="margin:0" onclick="closeRcp()">Tutup</button><button class="bt" style="margin:0" onclick="savePdf()">Simpan PDF</button></div>
 </div></div>`;
