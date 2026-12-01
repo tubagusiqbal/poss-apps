@@ -600,6 +600,15 @@
         background: #dbeafe;
         color: #1d4ed8;
       }
+      .BelumTerkonfirmasi {
+        background: #fef3c7;
+        color: #92400e;
+        outline: 1px dashed #d97706;
+      }
+      .Dikembalikan {
+        background: #e0e7ff;
+        color: #4338ca;
+      }
       #prt {
         display: none;
       }
@@ -1949,6 +1958,11 @@
         clearTimeout(toast.t);
         toast.t = setTimeout(() => (t.style.display = "none"), 2600);
       }
+      function netErr(m) {
+        const e = new Error(m);
+        e.net = true; // gagal jaringan / balasan tidak valid: hasil di server TIDAK diketahui
+        return e;
+      }
       async function api(act, body = {}) {
         let r, j;
         try {
@@ -1958,7 +1972,7 @@
             body: JSON.stringify({ act, ...body }),
           });
         } catch (e) {
-          throw new Error(
+          throw netErr(
             "Tidak bisa terhubung ke Google. Cek URL Web App (berakhiran ..." +
               URLX.slice(-12) +
               "), akses harus Anyone, dan izin script sudah diberikan."
@@ -1967,7 +1981,7 @@
         try {
           j = await r.json();
         } catch (e) {
-          throw new Error(
+          throw netErr(
             "Balasan Google bukan data yang valid. Deploy ulang sebagai New version dengan akses Anyone."
           );
         }
@@ -2641,6 +2655,7 @@
             ts: Date.now(),
             items: L,
             status: "Baru",
+            pay: "Belum Dibayar",
           };
           fin("note", "");
           CART = {};
@@ -2689,7 +2704,7 @@
           minute: "2-digit",
         });
       const sLabel = (s) =>
-        s == "Baru" ? "Dipesan" : s == "Lunas" ? "Dibayar" : s;
+        s == "Baru" ? "Dipesan" : s;
 
       async function refreshTr(force) {
         if (MODE != "customer" || !STO || (document.hidden && !force)) return;
@@ -2706,17 +2721,21 @@
               (x) => String(x.id).toLowerCase() == String(o.id).toLowerCase()
             );
             if (!h) return;
-            const was = h.status || "Baru";
+            const was = h.status || "Baru",
+              wasPay = h.pay || "Belum Dibayar";
             TR[h.id] = o;
             h.status = o.status;
+            h.pay = o.pay;
+            if (o.pay == "Lunas" && wasPay != "Lunas")
+              toast("Pembayaran " + h.id + " diterima. Pesanan segera diproses");
+            else if (o.pay == "Dikembalikan" && wasPay == "Lunas")
+              toast("Pembayaran " + h.id + " dikembalikan");
             if (o.status != was) {
               if (o.status == "Selesai") {
                 toast("Pesanan " + h.id + " sudah selesai! 🎉");
                 if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
               } else if (o.status == "Diproses")
                 toast("Pesanan " + h.id + " sedang diproses");
-              else if (o.status == "Lunas")
-                toast("Pembayaran " + h.id + " diterima. Pesanan segera diproses");
               else if (o.status == "Batal")
                 toast("Pesanan " + h.id + " dibatalkan");
             }
@@ -2729,10 +2748,11 @@
         if (STO) drawStatusList();
       }
 
-      /* urutan: Dipesan (Baru) → Dibayar (Lunas) → Diproses → Selesai */
-      function stepper(st) {
-        const idx =
-            st == "Lunas" ? 1 : st == "Diproses" ? 2 : st == "Selesai" ? 3 : 0,
+      /* urutan: Dipesan → Dibayar → Diproses → Selesai (status pesanan + status pembayaran dari server) */
+      function stepper(o) {
+        const st = o.status,
+          idx =
+            st == "Selesai" ? 3 : st == "Diproses" ? 2 : o.pay == "Lunas" ? 1 : 0,
           done = idx + 1,
           cur = st == "Selesai" ? -1 : idx + 1;
         return `<div class="stp" role="img" aria-label="Tahap: ${sLabel(
@@ -2747,18 +2767,20 @@
           .join("")}</div>`;
       }
       function payLine(o) {
-        const st = o.status;
-        if (st == "Batal") return "";
-        if (st == "Lunas" || st == "Diproses" || st == "Selesai")
+        if (o.pay == "Lunas")
           return `<span class="tag Lunas">Lunas${
             o.metode ? " · " + esc(o.metode) : ""
           }</span>`;
+        if (o.pay == "Dikembalikan")
+          return `<span class="tag Dikembalikan">Pembayaran dikembalikan</span>`;
+        if (o.status == "Batal") return "";
         return `<span class="tag BelumDibayar">Belum dibayar</span>`;
       }
-      function hint(st) {
-        return st == "Baru"
+      function hint(o) {
+        const st = o.status;
+        return st == "Baru" && o.pay != "Lunas"
           ? "Pesanan sudah diterima. Silakan bayar di kasir terlebih dahulu agar pesanan bisa diproses."
-          : st == "Lunas"
+          : st == "Baru"
           ? "Pembayaran sudah diterima. Pesanan segera diproses."
           : st == "Diproses"
           ? "Pesanan sedang disiapkan."
@@ -2780,9 +2802,9 @@
           o.id
         )}</b><br><small>${fdt2(o.ts)} · ${esc(lok(o))} · ${esc(
           o.nama
-        )}</small></div><span class="tag ${st == "Lunas" ? "Dibayar" : st}">${sLabel(st)}</span></div>
-  ${st == "Batal" ? "" : stepper(st)}
-  <p style="margin:6px 0;font-size:14px">${hint(st)}</p>
+        )}</small></div><span class="tag ${st}">${sLabel(st)}</span></div>
+  ${st == "Batal" ? "" : stepper({ ...o, status: st })}
+  <p style="margin:6px 0;font-size:14px">${hint({ ...o, status: st })}</p>
   ${
     o.items && o.items.length
       ? `<div style="font-size:13px;color:var(--mu);margin:4px 0">${itemsTxt(
@@ -2883,6 +2905,7 @@
               ts: o.ts || Date.now(),
               items: o.items || [],
               status: o.status || "Baru",
+              pay: o.pay || "Belum Dibayar",
             });
             TR[o.id] = o;
             JUST = o.id;
@@ -3098,29 +3121,57 @@
           hour: "2-digit",
           minute: "2-digit",
         });
+      /* ===== STATUS PESANAN & STATUS PEMBAYARAN (TERPISAH) =====
+         Status pesanan (o.status): Baru → Diproses → Selesai | Batal
+         Status bayar   (o.pay)   : Belum Dibayar | Lunas | Dikembalikan
+         "Lunas" HANYA berasal dari server (Google Sheet). Tidak pernah ditandai lunas dari perangkat. */
+      try {
+        localStorage.removeItem("pos_paid"); // tanda lunas lokal versi lama dibuang
+        localStorage.removeItem("pos_pay");
+      } catch (e) {}
+      const PEND = LS.get("pos_pend2") || {}; // pembayaran terkirim tapi BELUM terkonfirmasi server (bukan lunas)
+      const PBUSY = {};
+      const pendSave = () => LS.set("pos_pend2", PEND);
+      const isPaid = (o) => o.pay == "Lunas";
+      const isPend = (o) => !!PEND[o.id] && !isPaid(o) && o.status != "Batal";
+      const payOf = (o) =>
+        isPend(o) ? "Belum Terkonfirmasi" : o.pay || "Belum Dibayar";
+      const unpaid = (o) =>
+        o.status != "Batal" && !isPaid(o) && o.pay != "Dikembalikan";
+      function syncPend() {
+        let ch = false;
+        Object.keys(PEND).forEach((id) => {
+          const o = ORD.find((x) => x.id == id);
+          if (
+            (o && (isPaid(o) || o.status == "Batal")) ||
+            Date.now() - (PEND[id].ts || 0) > 3 * 864e5
+          ) {
+            delete PEND[id];
+            ch = true;
+          }
+        });
+        if (ch) pendSave();
+      }
+      const keyNow = () => (MODE == "admin" ? AK : KEY);
       async function setSt(id, s) {
         try {
-          const o0 = ORD.find((o) => o.id == id),
-            pi = o0 && s != "Batal" && isPaid(o0) ? payInfo(o0) : null;
-          await api("status", {
-            key: MODE == "admin" ? AK : KEY,
-            id,
-            status: s,
-            ...(pi ? { metode: pi.m, bayar: pi.b, kembali: pi.k } : {}),
-          });
-          ORD.find((o) => o.id == id).status = s;
+          const r = await api("status", { key: keyNow(), id, status: s });
+          const o = ORD.find((o) => o.id == id);
+          if (o) Object.assign(o, r.order || { status: s });
+          if (s == "Batal") {
+            delete PEND[id];
+            pendSave();
+          }
           REDRAW();
         } catch (e) {
           toast(e.message);
         }
       }
       /* ===== PEMBAYARAN ===== */
-      const PAID = new Set(LS.get("pos_paid") || []);
-      const PAYD = LS.get("pos_pay") || {};
       const payInfo = (o) =>
         o.metode
           ? { m: o.metode, b: +o.bayar || 0, k: +o.kembali || 0 }
-          : PAYD[o.id] || null;
+          : null;
       const payTxt = (o) => {
         const pi = payInfo(o);
         return pi
@@ -3132,49 +3183,137 @@
             ]
           : ["LUNAS"];
       };
-      const isPaid = (o) =>
-        o.status == "Lunas" || !!o.metode || PAID.has(o.id) || !!PAYD[o.id];
-      /* alur: Dipesan (Baru) → Dibayar (Lunas) → Diproses → Selesai.
-         Pesanan berstatus Lunas dari hari sebelumnya = alur lama (sudah selesai). */
-      const stx = (o) => {
-        const s = o.status;
-        if (s == "Batal") return "Batal";
-        if (s == "Lunas" && dstr(o.ts) < dstr(Date.now())) return "Selesai";
-        if (s == "Selesai") return isPaid(o) ? "Selesai" : "Belum Dibayar";
-        if (s == "Diproses") return "Diproses";
-        return s == "Lunas" || isPaid(o) ? "Dibayar" : "Belum Dibayar";
-      };
       const tg = (o) =>
-        `<span class="tag ${stx(o).replace(/ /g, "")}">${stx(o)}</span>`;
+        `<span class="tag ${o.status}">${o.status}</span><span class="tag ${payOf(
+          o
+        ).replace(/ /g, "")}">${payOf(o)}</span>`;
       const mt = (o, f) =>
         f == "Semua"
           ? true
           : f == "Aktif"
-          ? ["Belum Dibayar", "Dibayar", "Diproses"].includes(stx(o))
-          : stx(o) == f;
-      const cancelBtn = (id) =>
-        `<button class="bt2" style="margin:0" onclick="if(confirm('Batalkan pesanan ini?'))setSt('${id}','Batal')">Batalkan</button>`;
+          ? o.status == "Baru" || o.status == "Diproses"
+          : f == "Belum Dibayar"
+          ? unpaid(o)
+          : f == "Lunas"
+          ? isPaid(o)
+          : o.status == f;
+      const cancelBtn = (o, full) =>
+        `<button class="bt2" style="margin:0;${
+          full ? "grid-column:1/-1" : ""
+        }" onclick="cancelOrd('${o.id}')">Batalkan${
+          isPaid(o) ? " & kembalikan" : ""
+        }</button>`;
+      function cancelOrd(id) {
+        const o = ORD.find((x) => x.id == id);
+        if (!o) return;
+        const msg = isPaid(o)
+          ? "Pesanan ini SUDAH DIBAYAR. Batalkan, tandai pembayaran 'Dikembalikan', dan kembalikan stok?"
+          : "Batalkan pesanan ini? Stok yang direservasi akan dilepas.";
+        if (confirm(msg)) setSt(id, "Batal");
+      }
+      const pendNote = (o) => {
+        const p = PEND[o.id];
+        return p && isPend(o)
+          ? `<div class="payn" style="margin:8px 0 0">⚠️ <b>Pembayaran belum terkonfirmasi.</b> Server belum memastikan pembayaran ${esc(
+              p.m
+            )} ${rp(
+              p.b
+            )}. Pesanan tetap berstatus <b>Belum Dibayar</b> sampai server mengonfirmasi.<div class="r2" style="margin-top:8px"><button class="bt2" style="margin:0" onclick="recheckPay('${
+              o.id
+            }')">Cek ulang ke server</button><button class="bt" style="margin:0" onclick="retryPay('${
+              o.id
+            }')">Kirim ulang</button></div></div>`
+          : "";
+      };
       function actBtns(o) {
-        const s = stx(o),
-          id = o.id,
+        const id = o.id,
           b = (fn, label, cls, bg) =>
             `<button class="${cls || "bt"}" style="margin:0;${
               bg ? "background:" + bg : ""
             }" onclick="${fn}">${label}</button>`,
           strk = b(`openPay('${id}')`, "🧾 Struk", "bt2");
-        if (s == "Belum Dibayar")
-          return o.status == "Baru"
-            ? b(`openPay('${id}')`, "💵 Bayar") + cancelBtn(id)
-            : `<button class="bt" style="margin:0;grid-column:1/-1" onclick="openPay('${id}')">💵 Bayar</button>`;
-        if (s == "Dibayar") return b(`setSt('${id}','Diproses')`, "Proses") + strk;
-        if (s == "Diproses")
-          return (
-            b(`setSt('${id}','Selesai')`, "Selesai", "bt", "var(--ok)") +
-            (isPaid(o) ? strk : b(`openPay('${id}')`, "💵 Bayar", "bt2"))
-          );
-        if (s == "Selesai")
+        if (o.status == "Batal")
+          return o.pay == "Dikembalikan"
+            ? `<small style="grid-column:1/-1;color:var(--mu)">Pembayaran dikembalikan · stok dikembalikan</small>`
+            : "";
+        if (o.status == "Selesai")
           return `<button class="bt2" style="margin:0;grid-column:1/-1" onclick="openPay('${id}')">🧾 Lihat / cetak struk</button>`;
-        return "";
+        if (!isPaid(o))
+          return (
+            b(
+              `openPay('${id}')`,
+              isPend(o) ? "🔄 Cek pembayaran" : "💵 Bayar"
+            ) + cancelBtn(o)
+          );
+        return (
+          (o.status == "Baru"
+            ? b(`setSt('${id}','Diproses')`, "Proses")
+            : b(`setSt('${id}','Selesai')`, "Selesai", "bt", "var(--ok)")) +
+          strk +
+          cancelBtn(o, true)
+        );
+      }
+      async function sendPay(id, m, b) {
+        const o = ORD.find((x) => x.id == id);
+        if (!o || PBUSY[id]) return false;
+        PBUSY[id] = 1;
+        try {
+          const r = await api("pay", {
+            key: keyNow(),
+            id,
+            metode: m,
+            bayar: b,
+          });
+          Object.assign(o, r.order); // status lunas diambil dari jawaban server
+          delete PEND[id];
+          pendSave();
+          toast(
+            r.sudah
+              ? "Pembayaran sudah tercatat di server"
+              : "Pembayaran tersimpan di server ✓"
+          );
+          return true;
+        } catch (e) {
+          if (e.net) {
+            // hasil tidak diketahui: JANGAN lunas. Simpan sebagai "belum terkonfirmasi" agar bisa dicek ulang.
+            PEND[id] = { m, b, ts: Date.now() };
+            pendSave();
+            toast(
+              "Pembayaran belum terkonfirmasi server. Cek ulang sebelum menyerahkan pesanan."
+            );
+          } else toast(e.message);
+          return false;
+        } finally {
+          delete PBUSY[id];
+        }
+      }
+      async function recheckPay(id) {
+        try {
+          const r = await api("orderget", { key: keyNow(), id });
+          const o = ORD.find((x) => x.id == id);
+          if (o) Object.assign(o, r.order);
+          if (r.order.pay == "Lunas") {
+            delete PEND[id];
+            pendSave();
+            toast("Server mengonfirmasi: pembayaran sudah LUNAS ✓");
+          } else if (r.order.status == "Batal") {
+            delete PEND[id];
+            pendSave();
+            toast("Pesanan ini sudah dibatalkan di server");
+          } else
+            toast("Server belum mencatat pembayaran ini. Tekan “Kirim ulang”.");
+        } catch (e) {
+          toast("Belum bisa menghubungi server: " + e.message);
+        }
+        REDRAW();
+        if ($("#pyd")) openPay(id);
+      }
+      async function retryPay(id) {
+        const p = PEND[id];
+        if (!p) return;
+        const ok = await sendPay(id, p.m, p.b);
+        REDRAW();
+        if (ok || $("#pyd")) openPay(id);
       }
 
       /* ===== NOTIFIKASI ORDER (LONCENG) ===== */
@@ -3292,7 +3431,7 @@
       function todayBox(L) {
         const td = dstr(Date.now()),
           pd = L.filter((o) => isPaid(o) && dstr(o.ts) == td),
-          un = L.filter((o) => stx(o) == "Belum Dibayar");
+          un = L.filter((o) => unpaid(o));
         return `<section class="pan big"><div><small>Pendapatan hari ini</small><div class="amt">${
           HID ? "Rp ••••••" : rp(sm(pd.map((o) => o.total)))
         }</div><small>${pd.length} pesanan lunas · ${un.length} belum dibayar${
@@ -3333,7 +3472,16 @@
                 ? ln("Tunai", rp(pi.b)) + ln("Kembali", rp(pi.k))
                 : "")
             : ""
-        }${ln("Status", p ? "LUNAS" : "BELUM DIBAYAR")}${
+        }${ln(
+          "Status",
+          p
+            ? "LUNAS"
+            : o.pay == "Dikembalikan"
+            ? "DIKEMBALIKAN"
+            : isPend(o)
+            ? "BELUM TERKONFIRMASI"
+            : "BELUM DIBAYAR"
+        )}${
           o.note ? `<div>Catatan: ${esc(o.note)}</div>` : ""
         }${hr}<div style="text-align:center">Terima kasih</div>`;
       }
@@ -3379,7 +3527,12 @@
       function openPay(id) {
         const o = ORD.find((x) => x.id == id);
         if (!o) return;
-        if (!isPaid(o)) PY = { id, m: "Cash", b: "", t: o.total };
+        if (!isPaid(o)) {
+          const pd = PEND[id];
+          PY = pd
+            ? { id, m: pd.m, b: pd.m == "Cash" ? String(pd.b) : "", t: o.total }
+            : { id, m: "Cash", b: "", t: o.total };
+        }
         drawPay(id);
       }
       const setPM = (m) => {
@@ -3432,12 +3585,12 @@
         )} diterima.</p>`;
         $(
           "#dlg"
-        ).innerHTML = `<div class="ov" onclick="if(event.target==this)closeD()"><div class="sheet" style="max-width:400px"><div style="background:var(--soft);border-radius:14px;padding:14px;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace">${struk(
+        ).innerHTML = `<div class="ov" onclick="if(event.target==this)closeD()"><div class="sheet" id="pyd" style="max-width:400px"><div style="background:var(--soft);border-radius:14px;padding:14px;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace">${struk(
           o
-        )}</div>${
+        )}</div>${pendNote(o)}${
           p
             ? `<div class="r2"><button class="bt" style="margin:12px 0 0;background:#25d366;color:#fff;box-shadow:none" onclick="sendWA('${id}')">Kirim WhatsApp</button><button class="bt" style="margin:12px 0 0" onclick="printStruk('${id}')">Cetak struk</button></div>${
-              stx(o) == "Dibayar"
+              o.status == "Baru"
                 ? `<button class="bt" style="margin:8px 0 0;background:var(--ok)" onclick="closeD();setSt('${id}','Diproses')">Proses pesanan sekarang</button>`
                 : ""
             }`
@@ -3452,38 +3605,17 @@
       async function payNow(id) {
         const o = ORD.find((x) => x.id == id);
         if (!o) return;
+        if (isPaid(o)) return openPay(id);
         const m = PY.m,
           b = m == "Cash" ? +PY.b || 0 : o.total;
         if (m == "Cash" && b < o.total)
           return toast("Uang diterima kurang dari total");
-        const k = m == "Cash" ? b - o.total : 0,
-          bt = $("#pyb");
+        const bt = $("#pyb");
         if (bt) {
           bt.disabled = true;
           bt.textContent = "Memproses…";
         }
-        PAYD[id] = { m, b, k };
-        LS.set("pos_pay", PAYD);
-        try {
-          await api("status", {
-            key: MODE == "admin" ? AK : KEY,
-            id,
-            status: "Lunas",
-            metode: m,
-            bayar: b,
-            kembali: k,
-          });
-          o.status = "Lunas";
-          o.metode = m;
-          o.bayar = b;
-          o.kembali = k;
-        } catch (e) {
-          PAID.add(id);
-          LS.set("pos_paid", [...PAID]);
-          toast(
-            "Belum tersimpan ke Google Sheet: status Lunas hanya ada di perangkat ini"
-          );
-        }
+        await sendPay(id, m, b); // lunas hanya jika server mengonfirmasi
         REDRAW();
         openPay(id);
       }
@@ -3492,7 +3624,8 @@
         [
           "Aktif",
           "Belum Dibayar",
-          "Dibayar",
+          "Lunas",
+          "Baru",
           "Diproses",
           "Selesai",
           "Batal",
@@ -3505,7 +3638,10 @@
               }" onclick="FIL='${f}';REDRAW()">${f} (${cn(f)})</button>`
           )
           .join("");
-      const REDRAW = () => (MODE == "admin" ? drawA() : drawK());
+      const REDRAW = () => {
+        syncPend();
+        MODE == "admin" ? drawA() : drawK();
+      };
       function ordersView(top = "") {
         const act = (o) => o.status == "Baru" || o.status == "Diproses";
         const L = ORD.filter((o) => mt(o, FIL))
@@ -3536,7 +3672,7 @@
   }<div class="tt" style="margin:0"><span>Total</span><span>${rp(
               o.total
             )}</span></div>
-  <div class="r2">${actBtns(o)}</div></div>`
+  ${pendNote(o)}<div class="r2">${actBtns(o)}</div></div>`
           ).join("") ||
           `<div class="empty" style="grid-column:1/-1"><b>Belum ada pesanan</b>Pesanan baru muncul di sini dengan bunyi notifikasi.</div>`
         }</div></section>`;
@@ -4027,7 +4163,7 @@
           p
         )}<span class="bd ${
           !p.aktif || p.stock < 1 ? "x" : p.stock <= 5 ? "w" : ""
-        }">${p.aktif ? "Stok " + p.stock : "Nonaktif"}</span></div><b>${esc(
+        }">${p.aktif ? "Stok " + p.stock + (p.res ? " · dipesan " + p.res : "") : "Nonaktif"}</span></div><b>${esc(
           p.name
         )}</b><small style="color:var(--mu);padding:0 4px">${esc(
           p.cat
@@ -4361,6 +4497,9 @@
   <div class="fl"><label>Besar diskon (%)</label><input type="number" inputmode="numeric" min="0" max="100" value="${
     SF.dPersen
   }" oninput="SF.dPersen=+this.value"></div><small style="color:var(--mu)">Menu yang punya diskon sendiri memakai diskonnya sendiri.</small>
+  <h3 style="margin:16px 0 6px">Reservasi Stok</h3><div class="fl"><label>Lepas reservasi pesanan belum dibayar setelah (menit, 0 = tidak otomatis)</label><input type="number" inputmode="numeric" min="0" max="1440" value="${
+    SF.rsv == null ? 60 : SF.rsv
+  }" oninput="SF.rsv=this.value===''?60:+this.value"></div><small style="color:var(--mu)">Stok baru dipotong saat pembayaran berhasil. Pesanan yang belum dibayar hanya menahan (mereservasi) stok; bila melewati batas ini, pesanan dibatalkan otomatis dan stok tersedia lagi.</small>
   <h3 style="margin:16px 0 6px">Warna Tampilan</h3><div class="chips">${PRESETS.map(
     (p, i) => `<button class="chip" onclick="setTema(${i})">${p[0]}</button>`
   ).join("")}</div>
